@@ -51,6 +51,7 @@ export interface Column {
   /** @nullable */
   color?: string | null;
   position: number;
+  isArchive: boolean;
   createdAt: string;
 }
 

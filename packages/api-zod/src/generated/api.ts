@@ -246,6 +246,7 @@ export const ListColumnsResponseItem = zod.object({
   title: zod.string(),
   color: zod.string().nullish(),
   position: zod.number(),
+  isArchive: zod.boolean(),
   createdAt: zod.string(),
 });
 export const ListColumnsResponse = zod.array(ListColumnsResponseItem);
@@ -279,6 +280,7 @@ export const UpdateColumnResponse = zod.object({
   title: zod.string(),
   color: zod.string().nullish(),
   position: zod.number(),
+  isArchive: zod.boolean(),
   createdAt: zod.string(),
 });
 
@@ -287,6 +289,14 @@ export const UpdateColumnResponse = zod.object({
  */
 export const DeleteColumnParams = zod.object({
   id: zod.coerce.number(),
+});
+
+/**
+ * @summary Archive all tasks in a column
+ */
+
+export const ArchiveColumnTasksParams = zod.object({
+  id: zod.coerce.number().min(1),
 });
 
 /**
@@ -445,6 +455,14 @@ export const UpdateTaskResponse = zod.object({
  */
 export const DeleteTaskParams = zod.object({
   id: zod.coerce.number(),
+});
+
+/**
+ * @summary Archive a task
+ */
+
+export const ArchiveTaskParams = zod.object({
+  id: zod.coerce.number().min(1),
 });
 
 /**

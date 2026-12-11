@@ -33,6 +33,7 @@ import {
 } from "@workspace/api-client-react";
 import type { Task, Column } from "@workspace/api-client-react";
 import KanbanColumn from "@/components/KanbanColumn";
+import ArchiveColumn from "@/components/ArchiveColumn";
 import TaskCard, { TaskCardPreview } from "@/components/TaskCard";
 import TaskDialog from "@/components/TaskDialog";
 import AddColumnDialog from "@/components/AddColumnDialog";
@@ -144,8 +145,13 @@ export default function BoardPage() {
   const [priorityFilter, setPriorityFilter] = useState<"all" | "high" | "medium" | "low">("all");
   const [assigneeFilter, setAssigneeFilter] = useState<string>("all");
 
+  const archiveColumn = columns.find((column) => column.isArchive);
+  const archivedTasks = useMemo(
+    () => archiveColumn ? tasks.filter((task) => task.columnId === archiveColumn.id) : [],
+    [archiveColumn, tasks],
+  );
   const displayColumns = useMemo(
-    () => [...columns].sort((a, b) => a.position - b.position),
+    () => columns.filter((column) => !column.isArchive).sort((a, b) => a.position - b.position),
     [columns]
   );
 
@@ -347,7 +353,7 @@ export default function BoardPage() {
         return;
       }
 
-      qc.setQueryData(getListColumnsQueryKey({ boardId }), reordered);
+      qc.setQueryData(getListColumnsQueryKey({ boardId }), archiveColumn ? [...reordered, archiveColumn] : reordered);
 
       for (const col of changed) {
         updateColumn.mutate(
@@ -785,6 +791,7 @@ export default function BoardPage() {
                   column={col}
                   boardId={boardId}
                   tasks={getTasksForColumn(col.id)}
+                  hasTasks={tasks.some((task) => task.columnId === col.id)}
                   onAddTask={handleAddTask}
                   onEditTask={handleEditTask}
                   onDeleteTask={handleDeleteTask}
@@ -802,6 +809,10 @@ export default function BoardPage() {
               </div>
               <span className="text-[11px]">Add Column</span>
             </button>
+
+            {archivedTasks.length > 0 && (
+              <ArchiveColumn key={boardId} tasks={archivedTasks} onOpenTask={handleEditTask} />
+            )}
           </div>
         </div>
 
@@ -815,9 +826,9 @@ export default function BoardPage() {
         open={taskDialogOpen}
         onOpenChange={handleTaskDialogOpenChange}
         boardId={boardId}
-        columns={displayColumns}
+        columns={columns}
         defaultColumnId={defaultColumnId}
-        editTask={editTask}
+        editTask={tasks.find((task) => task.id === editTask?.id) ?? editTask}
       />
       <AddColumnDialog open={addColumnOpen} onOpenChange={setAddColumnOpen} boardId={boardId} />
       {board && (

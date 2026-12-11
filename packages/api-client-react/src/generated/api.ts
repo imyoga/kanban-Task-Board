@@ -1922,6 +1922,90 @@ export const useDeleteColumn = <
 };
 
 /**
+ * @summary Archive all tasks in a column
+ */
+export const getArchiveColumnTasksUrl = (id: number) => {
+  return `/api/columns/${id}/archive`;
+};
+
+export const archiveColumnTasks = async (
+  id: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getArchiveColumnTasksUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getArchiveColumnTasksMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof archiveColumnTasks>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof archiveColumnTasks>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["archiveColumnTasks"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof archiveColumnTasks>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return archiveColumnTasks(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ArchiveColumnTasksMutationResult = NonNullable<
+  Awaited<ReturnType<typeof archiveColumnTasks>>
+>;
+
+export type ArchiveColumnTasksMutationError = ErrorType<void>;
+
+/**
+ * @summary Archive all tasks in a column
+ */
+export const useArchiveColumnTasks = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof archiveColumnTasks>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof archiveColumnTasks>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getArchiveColumnTasksMutationOptions(options));
+};
+
+/**
  * @summary List all tasks
  */
 export const getListTasksUrl = (params: ListTasksParams) => {
@@ -2441,6 +2525,90 @@ export const useDeleteTask = <
   TContext
 > => {
   return useMutation(getDeleteTaskMutationOptions(options));
+};
+
+/**
+ * @summary Archive a task
+ */
+export const getArchiveTaskUrl = (id: number) => {
+  return `/api/tasks/${id}/archive`;
+};
+
+export const archiveTask = async (
+  id: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getArchiveTaskUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getArchiveTaskMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof archiveTask>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof archiveTask>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["archiveTask"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof archiveTask>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return archiveTask(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ArchiveTaskMutationResult = NonNullable<
+  Awaited<ReturnType<typeof archiveTask>>
+>;
+
+export type ArchiveTaskMutationError = ErrorType<void>;
+
+/**
+ * @summary Archive a task
+ */
+export const useArchiveTask = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof archiveTask>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof archiveTask>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getArchiveTaskMutationOptions(options));
 };
 
 /**

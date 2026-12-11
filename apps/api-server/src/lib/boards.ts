@@ -42,7 +42,7 @@ export async function normalizeDefaultColumnsForBoard(boardId: number) {
 
     const duplicateGroups = new Map<string, Array<typeof columnsTable.$inferSelect>>();
     for (const column of columns) {
-      if (!isDefaultColumn(column)) continue;
+      if (column.isArchive || !isDefaultColumn(column)) continue;
       const key = `${column.position}:${column.title}`;
       const group = duplicateGroups.get(key);
       if (group) {
@@ -97,7 +97,7 @@ export async function normalizeDefaultColumnsForBoard(boardId: number) {
       .where(eq(columnsTable.boardId, boardId))
       .orderBy(asc(columnsTable.position), asc(columnsTable.id));
 
-    for (const [index, column] of normalizedColumns.entries()) {
+    for (const [index, column] of normalizedColumns.filter((column) => !column.isArchive).entries()) {
       if (column.position === index) continue;
       await tx.update(columnsTable).set({ position: index }).where(eq(columnsTable.id, column.id));
     }

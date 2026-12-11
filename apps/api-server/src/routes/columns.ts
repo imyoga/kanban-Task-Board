@@ -39,7 +39,7 @@ router.get("/columns", async (req, res) => {
     .select()
     .from(columnsTable)
     .where(eq(columnsTable.boardId, boardId))
-    .orderBy(asc(columnsTable.position));
+    .orderBy(asc(columnsTable.isArchive), asc(columnsTable.position));
 
   res.json(columns.map((c) => ({ ...c, createdAt: c.createdAt.toISOString() })));
 });
@@ -69,7 +69,7 @@ router.post("/columns", async (req, res) => {
     .select()
     .from(columnsTable)
     .where(eq(columnsTable.boardId, boardId));
-  const pos = position ?? existing.length;
+  const pos = position ?? existing.filter((column) => !column.isArchive).length;
 
   const [col] = await db
     .insert(columnsTable)
@@ -116,6 +116,11 @@ router.patch("/columns/:id", async (req, res) => {
     return;
   }
 
+  if (existing.isArchive) {
+    res.status(400).json({ error: "The Archive column is managed by the board" });
+    return;
+  }
+
   const updates: Record<string, unknown> = {};
   if (bodyParsed.data.title !== undefined) updates.title = bodyParsed.data.title;
   if (bodyParsed.data.color !== undefined) updates.color = bodyParsed.data.color;
@@ -158,6 +163,11 @@ router.delete("/columns/:id", async (req, res) => {
   const access = await getBoardAccess(existing.boardId, userId);
   if (!access || !access.canEdit) {
     res.status(access ? 403 : 404).json({ error: access ? "Forbidden" : "Board not found" });
+    return;
+  }
+
+  if (existing.isArchive) {
+    res.status(400).json({ error: "The Archive column is managed by the board" });
     return;
   }
 

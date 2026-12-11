@@ -224,7 +224,7 @@ router.post("/tasks", async (req, res) => {
     .from(columnsTable)
     .where(and(eq(columnsTable.id, columnId), eq(columnsTable.boardId, boardId)));
 
-  if (!column) {
+  if (!column || column.isArchive) {
     res.status(400).json({ error: "Invalid column for board" });
     return;
   }
@@ -381,7 +381,7 @@ router.patch("/tasks/:id", async (req, res) => {
       .from(columnsTable)
       .where(and(eq(columnsTable.id, body.columnId), eq(columnsTable.boardId, existing.boardId)));
 
-    if (!column) {
+    if (!column || column.isArchive) {
       res.status(400).json({ error: "Invalid column for board" });
       return;
     }
@@ -473,6 +473,26 @@ router.patch("/tasks/:id", async (req, res) => {
     });
   }
 
+  // Apply metadata updates first (title, description, priority, dueDate, assigneeId)
+  if (Object.keys(updates).length > 1) { // more than just updatedAt
+    await db
+      .update(tasksTable)
+      .set(updates)
+      .where(eq(tasksTable.id, paramsParsed.data.id));
+  }
+
+  // If column or position changed, perform reordering across affected columns
+  if (body.columnId !== undefined || body.position !== undefined) {
+    const newColumnId = body.columnId ?? existing.columnId;
+    const newPosition = body.position ?? existing.position;
+
+    const moved = await applyTaskMove(existing.boardId, existing.id, existing.columnId, newColumnId, newPosition);
+    if (!moved) {
+      res.status(409).json({ error: "The task's column changed. Refresh the board and try again." });
+      return;
+    }
+  }
+
   if (body.columnId !== undefined && body.columnId !== existing.columnId) {
     const [oldCol] = await db.select().from(columnsTable).where(eq(columnsTable.id, existing.columnId));
     const [newCol] = await db.select().from(columnsTable).where(eq(columnsTable.id, body.columnId));
@@ -489,27 +509,6 @@ router.patch("/tasks/:id", async (req, res) => {
       newValue: newTitle,
       message: `Moved from "${oldTitle}" to "${newTitle}"`,
     });
-  }
-
-  // Apply metadata updates first (title, description, priority, dueDate, assigneeId)
-  if (Object.keys(updates).length > 1) { // more than just updatedAt
-    await db
-      .update(tasksTable)
-      .set(updates)
-      .where(eq(tasksTable.id, paramsParsed.data.id));
-  }
-
-  // If column or position changed, perform reordering across affected columns
-  if (body.columnId !== undefined || body.position !== undefined) {
-    const newColumnId = body.columnId ?? existing.columnId;
-    const newPosition = body.position ?? existing.position;
-
-    try {
-      await applyTaskMove(existing.id, existing.columnId, newColumnId, newPosition);
-    } catch {
-      res.status(404).json({ error: "Task not found" });
-      return;
-    }
   }
 
   const [task] = await db.select().from(tasksTable).where(eq(tasksTable.id, paramsParsed.data.id));

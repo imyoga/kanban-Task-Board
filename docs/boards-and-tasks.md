@@ -83,6 +83,8 @@ Boards and tasks support Jira/Linear-style keys and deep-linkable URLs:
 
 ---
 
+Archived tasks appear in a compact Archive column. See [Task Archiving](./task-archiving.md).
+
 ## Default Columns Initialization
 
 When a new board is created, `seedDefaultColumnsForBoard()` initializes four default columns:

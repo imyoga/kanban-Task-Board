@@ -57,7 +57,7 @@ users (id, email, password_hash, first_name, last_name, avatar_url, created_at, 
   │         v                                                       v
   └──< boards (id, name, owner_id, team_id, background_color, created_at, updated_at)
              │
-             └──< columns (id, board_id, title, position, color, created_at)
+             └──< columns (id, board_id, title, position, color, is_archive, created_at)
                     │
                     └──< tasks (id, column_id, title, description, priority, position,
                                 due_date, assignee_id, tags, created_at, updated_at)

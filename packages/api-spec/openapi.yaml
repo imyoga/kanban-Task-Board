@@ -491,6 +491,28 @@ paths:
         "404":
           description: Not found
 
+  /columns/{id}/archive:
+    post:
+      operationId: archiveColumnTasks
+      tags: [columns]
+      summary: Archive all tasks in a column
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "204":
+          description: Archive request completed
+        "400":
+          description: Invalid ID
+        "403":
+          description: Board edit access is required
+        "404":
+          description: Column not found
+
   /tasks:
     get:
       operationId: listTasks
@@ -598,6 +620,8 @@ paths:
                 $ref: "#/components/schemas/Task"
         "404":
           description: Not found
+        "409":
+          description: Task column changed during the update
     delete:
       operationId: deleteTask
       tags: [tasks]
@@ -613,6 +637,28 @@ paths:
           description: Deleted
         "404":
           description: Not found
+
+  /tasks/{id}/archive:
+    post:
+      operationId: archiveTask
+      tags: [tasks]
+      summary: Archive a task
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "204":
+          description: Archive request completed
+        "400":
+          description: Invalid ID
+        "403":
+          description: Board edit access is required
+        "404":
+          description: Task not found
 
   /tasks/attachments/config:
     get:
@@ -1057,7 +1103,7 @@ components:
 
     Column:
       type: object
-      required: [id, title, position, createdAt]
+      required: [id, title, position, isArchive, createdAt]
       properties:
         id:
           type: integer
@@ -1067,6 +1113,8 @@ components:
           type: ["string", "null"]
         position:
           type: integer
+        isArchive:
+          type: boolean
         createdAt:
           type: string
 

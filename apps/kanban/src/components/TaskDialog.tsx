@@ -39,6 +39,7 @@ import { cn } from "@/lib/utils";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import TaskCommentsTab from "@/components/TaskCommentsTab";
 import TaskHistoryTab from "@/components/TaskHistoryTab";
+import ArchiveTaskButton from "@/components/ArchiveTaskButton";
 import { Calendar, User, Flag, Layout, X, MessageSquare, History, ExternalLink, Check, Loader2, AlertCircle } from "lucide-react";
 
 interface Props {
@@ -108,13 +109,16 @@ export default function TaskDialog({
   const updateTask = useUpdateTask();
 
   const isEdit = !!editTask;
+  const taskColumnId = editTask?.columnId;
+  const isArchived = columns.some((column) => column.isArchive && column.id === taskColumnId);
   const uniqueColumns = useMemo(
     () =>
       columns.filter(
         (column, index, list) =>
+          (!column.isArchive || column.id === taskColumnId) &&
           list.findIndex((candidate) => candidate.id === column.id) === index,
       ),
-    [columns],
+    [columns, taskColumnId],
   );
   const teamMembers = useMemo(
     () =>
@@ -194,7 +198,7 @@ export default function TaskDialog({
       const updatePayload = {
         title: titleToSave.trim() || editTask.title,
         description: cleanedDesc || undefined,
-        columnId: overrides.columnId !== undefined ? overrides.columnId : columnId,
+        columnId: overrides.columnId,
         priority: overrides.priority !== undefined ? overrides.priority : priority,
         dueDate: overrides.dueDate !== undefined ? (overrides.dueDate || undefined) : (dueDate || undefined),
         assigneeId: overrides.assigneeId !== undefined
@@ -220,7 +224,7 @@ export default function TaskDialog({
         }
       );
     },
-    [isEdit, editTask, title, description, columnId, priority, dueDate, assigneeId, teamMembers.length, updateTask, invalidate, toast]
+    [isEdit, editTask, title, description, priority, dueDate, assigneeId, teamMembers.length, updateTask, invalidate, toast]
   );
 
   const scheduleDebouncedSave = useCallback(() => {
@@ -333,6 +337,10 @@ export default function TaskDialog({
       pendingDescriptionRef.current = null;
     }
   }, [open, editTask?.id]);
+
+  useEffect(() => {
+    if (taskColumnId !== undefined) setColumnId(taskColumnId);
+  }, [taskColumnId]);
 
   // Set fallback columnId for a new task when columns load asynchronously, without resetting user input
   useEffect(() => {
@@ -501,7 +509,7 @@ export default function TaskDialog({
                 </SelectTrigger>
                 <SelectContent>
                   {uniqueColumns.map((col) => (
-                    <SelectItem key={col.id} value={String(col.id)}>
+                    <SelectItem key={col.id} value={String(col.id)} disabled={col.isArchive}>
                       <div className="flex items-center gap-2">
                         <span
                           className="w-2.5 h-2.5 rounded-full"
@@ -639,6 +647,16 @@ export default function TaskDialog({
                   <TaskHistoryTab taskId={editTask.id} boardId={boardId} activeTab={activeBottomTab} />
                 </TabsContent>
               </Tabs>
+              {!isArchived && (
+                <div className="mt-4 flex justify-end border-t border-border/60 pt-3">
+                  <ArchiveTaskButton
+                    boardId={boardId}
+                    taskId={editTask.id}
+                    disabled={autoSaveStatus === "saving" || updateTask.isPending}
+                    onArchived={() => handleOpenChange(false)}
+                  />
+                </div>
+              )}
             </div>
           )}
 

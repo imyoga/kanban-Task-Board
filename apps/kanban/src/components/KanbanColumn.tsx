@@ -2,9 +2,10 @@ import { memo, useState, useMemo, useRef } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { Plus, MoreHorizontal, Pencil, Trash2, GripVertical, Sparkles } from "lucide-react";
+import { Plus, MoreHorizontal, Pencil, Trash2, GripVertical, Archive } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  useArchiveColumnTasks,
   useDeleteColumn,
   useUpdateColumn,
   getListColumnsQueryKey,
@@ -29,6 +30,7 @@ interface Props {
   column: Column;
   boardId: number;
   tasks: Task[];
+  hasTasks: boolean;
   onAddTask: (columnId: number) => void;
   onEditTask: (task: Task) => void;
   onDeleteTask: (id: number) => void;
@@ -39,7 +41,7 @@ const PRESET_COLORS = [
   "#f59e0b", "#10b981", "#06b6d4", "#3b82f6",
 ];
 
-function KanbanColumn({ column, boardId, tasks, onAddTask, onEditTask, onDeleteTask }: Props) {
+function KanbanColumn({ column, boardId, tasks, hasTasks, onAddTask, onEditTask, onDeleteTask }: Props) {
   const colData = useMemo(() => ({ type: "column" as const, column }), [column]);
 
   const {
@@ -60,6 +62,7 @@ function KanbanColumn({ column, boardId, tasks, onAddTask, onEditTask, onDeleteT
 
   const qc = useQueryClient();
   const { toast } = useToast();
+  const archiveColumnTasks = useArchiveColumnTasks();
   const deleteColumn = useDeleteColumn();
   const updateColumn = useUpdateColumn();
 
@@ -67,6 +70,22 @@ function KanbanColumn({ column, boardId, tasks, onAddTask, onEditTask, onDeleteT
     transform: CSS.Transform.toString(transform),
     transition,
   };
+
+  function handleArchiveTasks() {
+    if (!confirm(`Archive all tasks in "${column.title}"?`)) return;
+    archiveColumnTasks.mutate(
+      { id: column.id },
+      {
+        onSuccess: () => {
+          qc.invalidateQueries({ queryKey: getListColumnsQueryKey({ boardId }) });
+          qc.invalidateQueries({ queryKey: getListTasksQueryKey({ boardId }) });
+          qc.invalidateQueries({ queryKey: getGetTaskStatsQueryKey({ boardId }) });
+          toast({ title: "Column tasks archived" });
+        },
+        onError: () => toast({ title: "Failed to archive column tasks", variant: "destructive" }),
+      },
+    );
+  }
 
   function handleDelete() {
     if (!confirm(`Delete column "${column.title}"? All tasks in this column will be removed.`)) return;
@@ -191,7 +210,11 @@ function KanbanColumn({ column, boardId, tasks, onAddTask, onEditTask, onDeleteT
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-background/80 transition-colors">
+              <button
+                type="button"
+                aria-label={`Settings for ${column.title}`}
+                className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-background/80 transition-colors"
+              >
                 <MoreHorizontal className="w-3.5 h-3.5" />
               </button>
             </DropdownMenuTrigger>
@@ -224,6 +247,14 @@ function KanbanColumn({ column, boardId, tasks, onAddTask, onEditTask, onDeleteT
               </div>
 
               <DropdownMenuSeparator />
+
+              <DropdownMenuItem
+                disabled={!hasTasks || archiveColumnTasks.isPending}
+                onSelect={handleArchiveTasks}
+                className="hover:bg-accent hover:text-accent-foreground"
+              >
+                <Archive className="w-3.5 h-3.5 mr-2" /> Archive all tasks
+              </DropdownMenuItem>
 
               <DropdownMenuItem
                 onClick={handleDelete}
@@ -311,6 +342,7 @@ function areTaskListsEqual(prevTasks: Task[], nextTasks: Task[]) {
 export default memo(KanbanColumn, (prev, next) => {
   return (
     prev.boardId === next.boardId &&
+    prev.hasTasks === next.hasTasks &&
     prev.onAddTask === next.onAddTask &&
     prev.onEditTask === next.onEditTask &&
     prev.onDeleteTask === next.onDeleteTask &&

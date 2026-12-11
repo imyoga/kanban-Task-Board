@@ -26,6 +26,7 @@ import TaskAttachments from "@/components/TaskAttachments";
 import TaskCommentsTab from "@/components/TaskCommentsTab";
 import TaskHistoryTab from "@/components/TaskHistoryTab";
 import NotificationBell from "@/components/NotificationBell";
+import ArchiveTaskButton from "@/components/ArchiveTaskButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -471,6 +472,14 @@ export default function TaskPage() {
             )}
           </Button>
 
+          {currentTask && taskColumn && !taskColumn.isArchive && (
+            <ArchiveTaskButton
+              boardId={boardId!}
+              taskId={currentTask.id}
+              disabled={updateTask.isPending || deleteTask.isPending}
+            />
+          )}
+
           <Button
             variant="outline"
             size="sm"
@@ -642,8 +651,8 @@ export default function TaskPage() {
                     <SelectValue placeholder="Select column" />
                   </SelectTrigger>
                   <SelectContent>
-                    {columns.map((col) => (
-                      <SelectItem key={col.id} value={String(col.id)}>
+                    {columns.filter((col) => !col.isArchive || col.id === currentTask?.columnId).map((col) => (
+                      <SelectItem key={col.id} value={String(col.id)} disabled={col.isArchive}>
                         <div className="flex items-center gap-2">
                           <span
                             className="w-2.5 h-2.5 rounded-full"
