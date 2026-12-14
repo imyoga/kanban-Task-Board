@@ -961,7 +961,14 @@ export default function BoardPage() {
             )}
           </div>
           </div>
-          <BoardMinimap scrollContainerRef={boardScrollRef} columnCount={displayColumns.length + 1 + (archivedTasks.length > 0 ? 1 : 0)} />
+          <BoardMinimap
+            scrollContainerRef={boardScrollRef}
+            columnColors={[
+              ...displayColumns.map((column) => column.color ?? "#6366f1"),
+              null,
+              ...(archivedTasks.length > 0 ? [null] : []),
+            ]}
+          />
         </div>
 
         {/* Drag Overlay for smooth dragging preview */}
@@ -996,10 +1003,10 @@ export default function BoardPage() {
 
 function BoardMinimap({
   scrollContainerRef,
-  columnCount,
+  columnColors,
 }: {
   scrollContainerRef: RefObject<HTMLDivElement | null>;
-  columnCount: number;
+  columnColors: Array<string | null>;
 }) {
   const [scrollMetrics, setScrollMetrics] = useState({ left: 0, clientWidth: 0, scrollWidth: 0 });
 
@@ -1022,7 +1029,7 @@ function BoardMinimap({
       container.removeEventListener("scroll", updateMetrics);
       resizeObserver.disconnect();
     };
-  }, [scrollContainerRef, columnCount]);
+  }, [scrollContainerRef, columnColors.length]);
 
   const maxScroll = Math.max(0, scrollMetrics.scrollWidth - scrollMetrics.clientWidth);
   if (maxScroll <= 0) return null;
@@ -1031,19 +1038,28 @@ function BoardMinimap({
   const viewportLeft = (scrollMetrics.left / scrollMetrics.scrollWidth) * 100;
 
   return (
-    <div className="absolute bottom-4 right-4 z-20 w-56 rounded-lg border border-border bg-background/95 p-2.5 shadow-lg backdrop-blur-sm sm:w-64">
+    <div className="absolute bottom-4 right-4 z-20 w-56 rounded-lg border border-border/70 bg-background/65 p-2.5 shadow-lg backdrop-blur-sm sm:w-64">
       <div className="mb-1.5 flex items-center justify-between text-[10px] font-medium text-muted-foreground">
         <span>Board overview</span>
-        <span>{columnCount} columns</span>
+        <span>{columnColors.length} columns</span>
       </div>
-      <div className="relative h-9 overflow-hidden rounded border border-border/70 bg-muted/70 px-1.5 py-1">
+      <div className="relative h-14 overflow-hidden rounded border border-border/60 bg-muted/35 px-1.5 py-1">
         <div className="flex h-full gap-1" aria-hidden="true">
-          {Array.from({ length: columnCount }, (_, index) => (
-            <span key={index} className="min-w-2 flex-1 rounded-sm border border-primary/20 bg-primary/10" />
+          {columnColors.map((color, index) => (
+            <span
+              key={index}
+              className="min-w-2 flex-1 rounded-sm border"
+              style={color
+                ? {
+                    backgroundColor: `color-mix(in srgb, ${color} 28%, transparent)`,
+                    borderColor: `color-mix(in srgb, ${color} 62%, transparent)`,
+                  }
+                : { backgroundColor: "hsl(var(--muted) / 0.45)", borderColor: "hsl(var(--border) / 0.7)" }}
+            />
           ))}
         </div>
         <div
-          className="pointer-events-none absolute inset-y-0.5 rounded border-2 border-primary bg-primary/10"
+          className="pointer-events-none absolute inset-y-0.5 rounded border-2 border-primary bg-primary/5"
           style={{ left: `${viewportLeft}%`, width: `${viewportWidth}%` }}
           aria-hidden="true"
         />
