@@ -1,9 +1,10 @@
 import { memo, useMemo } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Calendar, GripVertical, Trash2, Pencil, AlertCircle, Clock, CheckCircle2, ExternalLink } from "lucide-react";
+import { Calendar, GripVertical, Trash2, Pencil, Clock, CheckCircle2, ExternalLink, ChevronDown, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { Task } from "@workspace/api-client-react";
+import type { Column, Task } from "@workspace/api-client-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { taskDndId } from "@/lib/dnd";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { userDisplayName, userInitials } from "@/hooks/useAuth";
@@ -14,6 +15,8 @@ interface Props {
   boardId?: number;
   onEdit: (task: Task) => void;
   onDelete: (id: number) => void;
+  columns: Column[];
+  onMove: (task: Task, columnId: number) => void;
 }
 
 const PRIORITY_CONFIG = {
@@ -39,6 +42,7 @@ const PRIORITY_CONFIG = {
 
 function getDueDateStatus(dueDateStr: string | null | undefined): {
   label: string;
+  title: string;
   isOverdue: boolean;
   isToday: boolean;
   isSoon: boolean;
@@ -57,22 +61,23 @@ function getDueDateStatus(dueDateStr: string | null | undefined): {
   if (diffDays < 0) {
     const overdueDays = Math.abs(diffDays);
     return {
-      label: overdueDays === 1 ? "Overdue (yesterday)" : `Overdue (${overdueDays}d ago)`,
+      label: `${overdueDays}d`,
+      title: `Overdue by ${overdueDays} ${overdueDays === 1 ? "day" : "days"}`,
       isOverdue: true,
       isToday: false,
       isSoon: false,
     };
   }
   if (diffDays === 0) {
-    return { label: "Due today", isOverdue: false, isToday: true, isSoon: true };
+    return { label: "Due today", title: "Due today", isOverdue: false, isToday: true, isSoon: true };
   }
   if (diffDays === 1) {
-    return { label: "Due tomorrow", isOverdue: false, isToday: false, isSoon: true };
+    return { label: "Due tomorrow", title: "Due tomorrow", isOverdue: false, isToday: false, isSoon: true };
   }
-  return { label: formatted, isOverdue: false, isToday: false, isSoon: false };
+  return { label: formatted, title: `Due ${formatted}`, isOverdue: false, isToday: false, isSoon: false };
 }
 
-function TaskCard({ task, boardId, onEdit, onDelete }: Props) {
+function TaskCard({ task, boardId, onEdit, onDelete, columns, onMove }: Props) {
   const dndData = useMemo(() => ({ type: "task" as const, task }), [task]);
 
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
@@ -88,6 +93,7 @@ function TaskCard({ task, boardId, onEdit, onDelete }: Props) {
   const priorityStyle = PRIORITY_CONFIG[task.priority as keyof typeof PRIORITY_CONFIG] ?? PRIORITY_CONFIG.medium;
   const dueStatus = getDueDateStatus(task.dueDate);
   const assignee = task.assignee;
+  const currentColumn = columns.find((column) => column.id === task.columnId);
 
   return (
     <div
@@ -155,9 +161,32 @@ function TaskCard({ task, boardId, onEdit, onDelete }: Props) {
         </p>
       )}
 
+      {currentColumn && (
+        <div className="mt-2 pl-2.5" onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button type="button" className="inline-flex max-w-full items-center gap-1 rounded-md border border-border/70 bg-muted/50 px-2 py-0.5 text-[11px] font-medium hover:bg-muted" aria-label={`Change status from ${currentColumn.title}`}>
+                <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: currentColumn.color ?? "#6366f1" }} />
+                <span className="truncate">{currentColumn.title}</span>
+                <ChevronDown className="h-3 w-3 shrink-0 text-muted-foreground" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="max-h-64 overflow-y-auto">
+              {columns.map((column) => (
+                <DropdownMenuItem key={column.id} onSelect={() => { if (column.id !== task.columnId) onMove(task, column.id); }}>
+                  <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: column.color ?? "#6366f1" }} />
+                  <span className="flex-1 truncate">{column.title}</span>
+                  {column.id === task.columnId && <Check className="ml-2 h-3.5 w-3.5" />}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      )}
+
       <div className="mt-2 pt-2 border-t border-border/40 flex items-center justify-between gap-1.5 min-w-0">
         {/* Left: Task Key & Priority */}
-        <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+        <div className="flex items-center gap-1.5 min-w-0 flex-nowrap">
           {task.taskKey && (
             <a
               href={`/boards/${boardId}/${task.taskKey}`}
@@ -165,11 +194,11 @@ function TaskCard({ task, boardId, onEdit, onDelete }: Props) {
               rel="noopener noreferrer"
               onClick={(e) => e.stopPropagation()}
               onPointerDown={(e) => e.stopPropagation()}
-              className="group/key inline-flex items-center gap-0.5 text-[10px] font-mono font-bold text-muted-foreground/80 hover:text-foreground bg-muted/70 hover:bg-muted px-1.5 py-0.5 rounded uppercase tracking-wider transition-colors cursor-pointer border border-transparent hover:border-border/60 shrink-0"
+              className="group/key inline-flex min-w-0 max-w-[75px] items-center gap-0.5 text-[10px] font-mono font-bold text-muted-foreground/80 hover:text-foreground bg-muted/70 hover:bg-muted px-1.5 py-0.5 rounded uppercase tracking-wider transition-colors cursor-pointer border border-transparent hover:border-border/60"
               title="Open task in new tab"
             >
-              <span>{task.taskKey}</span>
-              <ExternalLink className="w-2.5 h-2.5 opacity-40 group-hover/key:opacity-100 transition-opacity" />
+              <span className="truncate">{task.taskKey}</span>
+              <ExternalLink className="w-2.5 h-2.5 shrink-0 opacity-40 group-hover/key:opacity-100 transition-opacity" />
             </a>
           )}
 
@@ -188,6 +217,7 @@ function TaskCard({ task, boardId, onEdit, onDelete }: Props) {
         <div className="flex items-center gap-1.5 shrink-0">
           {dueStatus && (
             <span
+              title={dueStatus.title}
               className={cn(
                 "inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded shrink-0",
                 dueStatus.isOverdue
@@ -198,7 +228,7 @@ function TaskCard({ task, boardId, onEdit, onDelete }: Props) {
               )}
             >
               {dueStatus.isOverdue ? (
-                <AlertCircle className="w-3 h-3 text-red-500" />
+                <Clock className="w-3 h-3 text-red-500" />
               ) : (
                 <Calendar className="w-3 h-3" />
               )}
@@ -293,7 +323,7 @@ export function TaskCardPreview({ task }: { task: Task }) {
               )}
             >
               {dueStatus.isOverdue ? (
-                <AlertCircle className="w-3 h-3 text-red-500" />
+                <Clock className="w-3 h-3 text-red-500" />
               ) : (
                 <Calendar className="w-3 h-3" />
               )}
@@ -334,6 +364,8 @@ export default memo(TaskCard, (prev, next) => {
   return (
     prev.onEdit === next.onEdit &&
     prev.onDelete === next.onDelete &&
+    prev.onMove === next.onMove &&
+    prev.columns === next.columns &&
     areTasksEqual(prev.task, next.task)
   );
 });

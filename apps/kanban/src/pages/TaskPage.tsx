@@ -422,9 +422,9 @@ export default function TaskPage() {
     PRIORITY_OPTIONS.find((p) => p.value === currentTask?.priority) ?? PRIORITY_OPTIONS[1];
 
   return (
-    <div className="flex-1 overflow-y-auto flex flex-col bg-background">
+    <div className="flex-1 min-h-0 overflow-y-auto bg-background">
       {/* Top Header Bar */}
-      <div className="border-b border-border/80 bg-background/95 backdrop-blur-sm px-6 py-3.5 shrink-0 flex items-center justify-between gap-4 flex-wrap">
+      <div className="sticky top-0 z-10 border-b border-border/80 bg-background/75 backdrop-blur-md px-6 py-3.5 flex items-center justify-between gap-4 flex-wrap">
         <div className="flex items-center gap-2.5 min-w-0">
           {/* Merged Back to Board link */}
           <Link href={`/boards/${boardId}`}>
@@ -496,7 +496,7 @@ export default function TaskPage() {
       </div>
 
       {/* Main Task Page Canvas */}
-      <div className="flex-1 w-full max-w-6xl mx-auto px-6 py-6 sm:py-8">
+      <div className="w-full max-w-6xl mx-auto px-6 py-6 sm:py-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Main Left Content Area (Columns 1-8) */}
           <div className="lg:col-span-8 space-y-6 min-w-0">

@@ -61,6 +61,8 @@ interface Props {
   onAddTask: (columnId: number) => void;
   onEditTask: (task: Task) => void;
   onDeleteTask: (id: number) => void;
+  columns: Column[];
+  onMoveTask: (task: Task, columnId: number) => void;
 }
 
 const SORT_OPTIONS: { field: ColumnSortField; label: string; icon: typeof Hash }[] = [
@@ -86,6 +88,8 @@ function KanbanColumn({
   onAddTask,
   onEditTask,
   onDeleteTask,
+  columns,
+  onMoveTask,
 }: Props) {
   const colData = useMemo(() => ({ type: "column" as const, column }), [column]);
 
@@ -391,6 +395,8 @@ function KanbanColumn({
                 boardId={boardId}
                 onEdit={onEditTask}
                 onDelete={onDeleteTask}
+                columns={columns}
+                onMove={onMoveTask}
               />
             ))}
           </div>
@@ -462,6 +468,8 @@ export default memo(KanbanColumn, (prev, next) => {
     prev.onAddTask === next.onAddTask &&
     prev.onEditTask === next.onEditTask &&
     prev.onDeleteTask === next.onDeleteTask &&
+    prev.onMoveTask === next.onMoveTask &&
+    prev.columns === next.columns &&
     prev.column.id === next.column.id &&
     prev.column.title === next.column.title &&
     prev.column.color === next.column.color &&

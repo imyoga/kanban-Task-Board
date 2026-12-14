@@ -225,6 +225,21 @@ export default function BoardPage() {
     [columns]
   );
 
+  const handleMoveTaskFromCard = useCallback((task: Task, columnId: number) => {
+    if (task.columnId === columnId) return;
+    const position = tasks.filter((item) => item.columnId === columnId).length;
+    updateTask.mutate(
+      { id: task.id, data: { columnId, position } },
+      {
+        onSuccess: () => {
+          qc.invalidateQueries({ queryKey: getListTasksQueryKey({ boardId }) });
+          qc.invalidateQueries({ queryKey: getGetTaskStatsQueryKey({ boardId }) });
+        },
+        onError: () => toast({ title: "Failed to move task", variant: "destructive" }),
+      },
+    );
+  }, [tasks, updateTask, qc, boardId, toast]);
+
   // Apply filters
   const filteredTasks = useMemo(() => {
     return tasks.filter((task) => {
@@ -941,6 +956,8 @@ export default function BoardPage() {
                   onAddTask={handleAddTask}
                   onEditTask={handleEditTask}
                   onDeleteTask={handleDeleteTask}
+                  columns={displayColumns}
+                  onMoveTask={handleMoveTaskFromCard}
                 />
               ))}
             </SortableContext>

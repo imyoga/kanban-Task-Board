@@ -34,6 +34,10 @@ Provides the core Kanban board experience: creating and customizing boards, mana
 
 The board area scrolls horizontally across columns, with vertical overflow clipped at the board area and independent task-list scrolling in each column. A bottom-right minimap indicates the visible portion of wide boards and lets users navigate horizontally.
 
+Task cards show the current column as a status dropdown between the description and footer. Selecting another column moves the task there. The footer keeps the task key, priority, due date, and assignee on one row; overdue dates use a red clock and a compact label such as `11d` (11 days overdue).
+
+On the dedicated task page, the header with board navigation and task actions stays visible with a translucent, blurred background while the detail canvas scrolls underneath it.
+
 
 ---
 
