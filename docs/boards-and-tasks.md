@@ -32,6 +32,8 @@ Provides the core Kanban board experience: creating and customizing boards, mana
 | `apps/api-server/src/lib/taskActivity.ts` | Task change audit event logging utility |
 | `apps/api-server/src/lib/taskOrder.ts` | Positional indexing logic for calculating target positions |
 
+The board area scrolls horizontally across columns, with vertical overflow clipped at the board area and independent task-list scrolling in each column. A bottom-right minimap indicates the visible portion of wide boards and lets users navigate horizontally.
+
 
 ---
 

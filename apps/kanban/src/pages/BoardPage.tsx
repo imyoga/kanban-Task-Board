@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo, useRef, useEffect } from "react";
+import { useState, useCallback, useMemo, useRef, useEffect, type RefObject } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -122,6 +122,7 @@ export default function BoardPage() {
   const [taskDialogOpen, setTaskDialogOpen] = useState(false);
   const [addColumnOpen, setAddColumnOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const boardScrollRef = useRef<HTMLDivElement>(null);
   const [editTask, setEditTask] = useState<Task | null>(null);
   const [defaultColumnId, setDefaultColumnId] = useState<number | undefined>();
   const [filtersVisible, setFiltersVisible] = useState(false);
@@ -921,7 +922,8 @@ export default function BoardPage() {
         onDragEnd={handleDragEnd}
         onDragCancel={handleDragCancel}
       >
-        <div className="flex-1 overflow-x-auto px-3 sm:px-4 py-3">
+        <div className="relative flex-1 min-h-0 overflow-hidden">
+          <div ref={boardScrollRef} className="absolute inset-0 overflow-x-auto overflow-y-hidden px-3 sm:px-4 py-3">
           <div className="flex gap-2 sm:gap-2.5 h-full items-start">
             <SortableContext
               items={displayColumns.map((c) => columnDndId(c.id))}
@@ -958,6 +960,8 @@ export default function BoardPage() {
               <ArchiveColumn key={boardId} tasks={archivedTasks} onOpenTask={handleEditTask} />
             )}
           </div>
+          </div>
+          <BoardMinimap scrollContainerRef={boardScrollRef} columnCount={displayColumns.length + 1 + (archivedTasks.length > 0 ? 1 : 0)} />
         </div>
 
         {/* Drag Overlay for smooth dragging preview */}
@@ -987,5 +991,76 @@ export default function BoardPage() {
         />
       )}
     </>
+  );
+}
+
+function BoardMinimap({
+  scrollContainerRef,
+  columnCount,
+}: {
+  scrollContainerRef: RefObject<HTMLDivElement | null>;
+  columnCount: number;
+}) {
+  const [scrollMetrics, setScrollMetrics] = useState({ left: 0, clientWidth: 0, scrollWidth: 0 });
+
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+
+    const updateMetrics = () => setScrollMetrics({
+      left: container.scrollLeft,
+      clientWidth: container.clientWidth,
+      scrollWidth: container.scrollWidth,
+    });
+    updateMetrics();
+    container.addEventListener("scroll", updateMetrics, { passive: true });
+    const resizeObserver = new ResizeObserver(updateMetrics);
+    resizeObserver.observe(container);
+    if (container.firstElementChild) resizeObserver.observe(container.firstElementChild);
+
+    return () => {
+      container.removeEventListener("scroll", updateMetrics);
+      resizeObserver.disconnect();
+    };
+  }, [scrollContainerRef, columnCount]);
+
+  const maxScroll = Math.max(0, scrollMetrics.scrollWidth - scrollMetrics.clientWidth);
+  if (maxScroll <= 0) return null;
+
+  const viewportWidth = (scrollMetrics.clientWidth / scrollMetrics.scrollWidth) * 100;
+  const viewportLeft = (scrollMetrics.left / scrollMetrics.scrollWidth) * 100;
+
+  return (
+    <div className="absolute bottom-4 right-4 z-20 w-56 rounded-lg border border-border bg-background/95 p-2.5 shadow-lg backdrop-blur-sm sm:w-64">
+      <div className="mb-1.5 flex items-center justify-between text-[10px] font-medium text-muted-foreground">
+        <span>Board overview</span>
+        <span>{columnCount} columns</span>
+      </div>
+      <div className="relative h-9 overflow-hidden rounded border border-border/70 bg-muted/70 px-1.5 py-1">
+        <div className="flex h-full gap-1" aria-hidden="true">
+          {Array.from({ length: columnCount }, (_, index) => (
+            <span key={index} className="min-w-2 flex-1 rounded-sm border border-primary/20 bg-primary/10" />
+          ))}
+        </div>
+        <div
+          className="pointer-events-none absolute inset-y-0.5 rounded border-2 border-primary bg-primary/10"
+          style={{ left: `${viewportLeft}%`, width: `${viewportWidth}%` }}
+          aria-hidden="true"
+        />
+        <input
+          type="range"
+          min={0}
+          max={1000}
+          value={Math.round((scrollMetrics.left / maxScroll) * 1000)}
+          onChange={(event) => {
+            if (scrollContainerRef.current) {
+              scrollContainerRef.current.scrollLeft = (Number(event.target.value) / 1000) * maxScroll;
+            }
+          }}
+          aria-label="Scroll across board"
+          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+        />
+      </div>
+    </div>
   );
 }
