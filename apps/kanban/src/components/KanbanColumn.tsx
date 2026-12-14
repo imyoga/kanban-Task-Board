@@ -2,7 +2,23 @@ import { memo, useState, useMemo, useRef } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { Plus, MoreHorizontal, Pencil, Trash2, GripVertical, Archive } from "lucide-react";
+import {
+  Plus,
+  MoreHorizontal,
+  Pencil,
+  Trash2,
+  GripVertical,
+  Archive,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
+  Check,
+  Hash,
+  Flag,
+  User,
+  Calendar,
+  Clock,
+} from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useArchiveColumnTasks,
@@ -21,27 +37,56 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { columnDndId, taskDndId } from "@/lib/dnd";
+import {
+  type ColumnSort,
+  type ColumnSortField,
+  DEFAULT_SORT_DIRECTION,
+  SORT_FIELD_LABELS,
+} from "@/lib/columnSort";
 
 interface Props {
   column: Column;
   boardId: number;
   tasks: Task[];
   hasTasks: boolean;
+  sort: ColumnSort | null;
+  onSortChange: (columnId: number, sort: ColumnSort | null) => void;
   onAddTask: (columnId: number) => void;
   onEditTask: (task: Task) => void;
   onDeleteTask: (id: number) => void;
 }
+
+const SORT_OPTIONS: { field: ColumnSortField; label: string; icon: typeof Hash }[] = [
+  { field: "key", label: SORT_FIELD_LABELS.key, icon: Hash },
+  { field: "priority", label: SORT_FIELD_LABELS.priority, icon: Flag },
+  { field: "assignee", label: SORT_FIELD_LABELS.assignee, icon: User },
+  { field: "dueDate", label: SORT_FIELD_LABELS.dueDate, icon: Calendar },
+  { field: "createdAt", label: SORT_FIELD_LABELS.createdAt, icon: Clock },
+];
 
 const PRESET_COLORS = [
   "#6366f1", "#8b5cf6", "#ec4899", "#ef4444",
   "#f59e0b", "#10b981", "#06b6d4", "#3b82f6",
 ];
 
-function KanbanColumn({ column, boardId, tasks, hasTasks, onAddTask, onEditTask, onDeleteTask }: Props) {
+function KanbanColumn({
+  column,
+  boardId,
+  tasks,
+  hasTasks,
+  sort,
+  onSortChange,
+  onAddTask,
+  onEditTask,
+  onDeleteTask,
+}: Props) {
   const colData = useMemo(() => ({ type: "column" as const, column }), [column]);
 
   const {
@@ -136,6 +181,28 @@ function KanbanColumn({ column, boardId, tasks, hasTasks, onAddTask, onEditTask,
     );
   }
 
+  function handleSelectSort(field: ColumnSortField) {
+    if (sort?.field === field) {
+      onSortChange(column.id, {
+        field,
+        direction: sort.direction === "asc" ? "desc" : "asc",
+      });
+      return;
+    }
+    onSortChange(column.id, {
+      field,
+      direction: DEFAULT_SORT_DIRECTION[field],
+    });
+  }
+
+  function handleToggleSortDirection() {
+    if (!sort) return;
+    onSortChange(column.id, {
+      field: sort.field,
+      direction: sort.direction === "asc" ? "desc" : "asc",
+    });
+  }
+
   const accentColor = column.color ?? "#6366f1";
 
   const taskIds = useMemo(() => tasks.map((t) => taskDndId(t.id)), [tasks]);
@@ -199,6 +266,22 @@ function KanbanColumn({ column, boardId, tasks, hasTasks, onAddTask, onEditTask,
         </div>
 
         <div className="flex items-center gap-0.5">
+          {sort && (
+            <button
+              type="button"
+              onClick={handleToggleSortDirection}
+              aria-label={`Sorted by ${SORT_FIELD_LABELS[sort.field]} (${sort.direction === "asc" ? "ascending" : "descending"}). Click to reverse.`}
+              title={`Sorted by ${SORT_FIELD_LABELS[sort.field]} (${sort.direction === "asc" ? "ascending" : "descending"}) — click to reverse`}
+              className="p-1 rounded-md text-primary bg-primary/10 hover:bg-primary/20 transition-colors"
+            >
+              {sort.direction === "asc" ? (
+                <ArrowUp className="w-3.5 h-3.5" />
+              ) : (
+                <ArrowDown className="w-3.5 h-3.5" />
+              )}
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => onAddTask(column.id)}
@@ -222,6 +305,36 @@ function KanbanColumn({ column, boardId, tasks, hasTasks, onAddTask, onEditTask,
               <DropdownMenuItem onClick={() => setEditingTitle(true)}>
                 <Pencil className="w-3.5 h-3.5 mr-2" /> Rename column
               </DropdownMenuItem>
+
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>
+                  <ArrowUpDown className="w-3.5 h-3.5 mr-2" />
+                  <span>Sort tasks</span>
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent className="w-48">
+                  <DropdownMenuItem onClick={() => onSortChange(column.id, null)}>
+                    <Check className={cn("w-3.5 h-3.5 mr-2", !sort ? "opacity-100" : "opacity-0")} />
+                    <span>Default (Manual)</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  {SORT_OPTIONS.map(({ field, label, icon: Icon }) => {
+                    const isActive = sort?.field === field;
+                    return (
+                      <DropdownMenuItem key={field} onClick={() => handleSelectSort(field)}>
+                        <Icon className="w-3.5 h-3.5 mr-2 text-muted-foreground" />
+                        <span className="flex-1">{label}</span>
+                        {isActive && (
+                          sort.direction === "asc" ? (
+                            <ArrowUp className="w-3.5 h-3.5 ml-2 text-primary" />
+                          ) : (
+                            <ArrowDown className="w-3.5 h-3.5 ml-2 text-primary" />
+                          )
+                        )}
+                      </DropdownMenuItem>
+                    );
+                  })}
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
 
               <DropdownMenuSeparator />
 
@@ -343,6 +456,9 @@ export default memo(KanbanColumn, (prev, next) => {
   return (
     prev.boardId === next.boardId &&
     prev.hasTasks === next.hasTasks &&
+    prev.sort?.field === next.sort?.field &&
+    prev.sort?.direction === next.sort?.direction &&
+    prev.onSortChange === next.onSortChange &&
     prev.onAddTask === next.onAddTask &&
     prev.onEditTask === next.onEditTask &&
     prev.onDeleteTask === next.onDeleteTask &&

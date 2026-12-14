@@ -22,6 +22,7 @@ Provides the core Kanban board experience: creating and customizing boards, mana
 | `apps/kanban/src/components/RichTextEditor.tsx` | TipTap-based WYSIWYG rich text editor supporting inline formatting, screenshot clipboard pasting, drag-and-drop, S/M/L image sizing, and corner resizing |
 | `apps/kanban/src/hooks/useBoardEvents.ts` | Client WebSocket hook managing board subscription, remote event invalidation, and real-time active user presence |
 | `apps/kanban/src/lib/dnd.ts` | DnD helper calculations for column/task identifier parsing and target insertion |
+| `apps/kanban/src/lib/columnSort.ts` | Per-column task sorting helpers and `localStorage` persistence |
 | `apps/api-server/src/routes/boards.ts` | Board CRUD and team linking endpoints |
 | `apps/api-server/src/routes/columns.ts` | Column CRUD and default column creation |
 | `apps/api-server/src/routes/tasks.ts` | Task CRUD, stats endpoint, and positional move reordering |
@@ -59,6 +60,16 @@ Instead of updating the integer sequence of every card when a task moves, the sy
 - When dropped at the bottom: `target_position = (last_task.position + 1000)`
 
 This guarantees $O(1)$ single-row updates during drag-and-drop operations.
+
+---
+
+## Per-Column Task Sorting
+
+Each column's three-dot menu includes a **Sort tasks** submenu (`apps/kanban/src/components/KanbanColumn.tsx` + `apps/kanban/src/lib/columnSort.ts`):
+
+- **Supported fields**: `Key` (`taskNumber`), `Priority` (`high` / `medium` / `low`), `Assignee` (display name, unassigned last), `Due date` (undated last), and `Created date`, plus **Default (Manual)** to restore drag-and-drop order.
+- **Direction toggle**: Clicking an active sort field (or the header sort direction indicator) toggles ascending/descending order.
+- **Persistence**: Per-column sort selections are persisted per board in `localStorage` (`kanban_column_sorts_<boardId>`).
 
 ---
 

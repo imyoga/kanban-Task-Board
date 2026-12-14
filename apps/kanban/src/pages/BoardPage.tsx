@@ -79,6 +79,12 @@ import { Button } from "@/components/ui/button";
 import { useMe, userDisplayName, userInitials } from "@/hooks/useAuth";
 import { useLocation } from "wouter";
 import { cn } from "@/lib/utils";
+import {
+  type ColumnSort,
+  loadBoardColumnSorts,
+  saveBoardColumnSorts,
+  sortColumnTasks,
+} from "@/lib/columnSort";
 
 export default function BoardPage() {
   const boardId = useBoardIdFromRoute()!;
@@ -119,6 +125,9 @@ export default function BoardPage() {
   const [editTask, setEditTask] = useState<Task | null>(null);
   const [defaultColumnId, setDefaultColumnId] = useState<number | undefined>();
   const [filtersVisible, setFiltersVisible] = useState(false);
+  const [columnSorts, setColumnSorts] = useState<Record<number, ColumnSort>>(() =>
+    loadBoardColumnSorts(boardId),
+  );
   const lastOverId = useRef<string | number | null>(null);
 
   // Real-time synchronization via WebSocket
@@ -162,6 +171,26 @@ export default function BoardPage() {
   const [assigneeFilterIds, setAssigneeFilterIds] = useState<number[]>([]);
   const [includeUnassigned, setIncludeUnassigned] = useState(false);
   const preferenceWriteQueue = useRef<Promise<unknown>>(Promise.resolve());
+
+  useEffect(() => {
+    setColumnSorts(loadBoardColumnSorts(boardId));
+  }, [boardId]);
+
+  const handleColumnSortChange = useCallback(
+    (columnId: number, sort: ColumnSort | null) => {
+      setColumnSorts((prev) => {
+        const next = { ...prev };
+        if (sort) {
+          next[columnId] = sort;
+        } else {
+          delete next[columnId];
+        }
+        saveBoardColumnSorts(boardId, next);
+        return next;
+      });
+    },
+    [boardId],
+  );
 
   useEffect(() => {
     if (savedFilter) {
@@ -326,12 +355,12 @@ export default function BoardPage() {
         map.set(task.columnId, [task]);
       }
     }
-    // Sort each column's task list by position then id
+    // Sort each column's task list by its active sort preference or manual position
     for (const [colId, colTasks] of map) {
-      map.set(colId, colTasks.slice().sort((a, b) => a.position - b.position || a.id - b.id));
+      map.set(colId, sortColumnTasks(colTasks, columnSorts[colId]));
     }
     return map;
-  }, [filteredTasks]);
+  }, [filteredTasks, columnSorts]);
 
   const getTasksForColumn = useCallback(
     (colId: number) => tasksByColumn.get(colId) ?? [],
@@ -905,6 +934,8 @@ export default function BoardPage() {
                   boardId={boardId}
                   tasks={getTasksForColumn(col.id)}
                   hasTasks={tasks.some((task) => task.columnId === col.id)}
+                  sort={columnSorts[col.id] ?? null}
+                  onSortChange={handleColumnSortChange}
                   onAddTask={handleAddTask}
                   onEditTask={handleEditTask}
                   onDeleteTask={handleDeleteTask}
