@@ -964,9 +964,9 @@ export default function BoardPage() {
           <BoardMinimap
             scrollContainerRef={boardScrollRef}
             columnColors={[
-              ...displayColumns.map((column) => column.color ?? "#6366f1"),
-              null,
-              ...(archivedTasks.length > 0 ? [null] : []),
+              ...displayColumns.map((column) => ({ color: column.color ?? "#6366f1", kind: "column" as const })),
+              { color: null, kind: "add" as const },
+              ...(archivedTasks.length > 0 ? [{ color: null, kind: "archive" as const }] : []),
             ]}
           />
         </div>
@@ -1006,7 +1006,7 @@ function BoardMinimap({
   columnColors,
 }: {
   scrollContainerRef: RefObject<HTMLDivElement | null>;
-  columnColors: Array<string | null>;
+  columnColors: Array<{ color: string | null; kind: "column" | "add" | "archive" }>;
 }) {
   const [scrollMetrics, setScrollMetrics] = useState({ left: 0, clientWidth: 0, scrollWidth: 0 });
 
@@ -1045,10 +1045,10 @@ function BoardMinimap({
       </div>
       <div className="relative h-14 overflow-hidden rounded border border-border/60 bg-muted/35 px-1.5 py-1">
         <div className="flex h-full gap-1" aria-hidden="true">
-          {columnColors.map((color, index) => (
+          {columnColors.map(({ color, kind }, index) => (
             <span
               key={index}
-              className="min-w-2 flex-1 rounded-sm border"
+              className={`min-w-2 rounded-sm border ${kind === "column" ? "flex-1" : kind === "add" ? "flex-[0.45]" : "flex-[0.6]"}`}
               style={color
                 ? {
                     backgroundColor: `color-mix(in srgb, ${color} 28%, transparent)`,
