@@ -114,3 +114,13 @@ Get-Service -Name "app13-45013-kanban-task-board"
 ```
 
 Logs are output to the `logs/stdout.log` and `logs/stderr.log` files with automatic log rotation.
+
+### Automated Deployment
+
+Run this from the repository root with `main` checked out.
+
+```bash
+pnpm deploy
+```
+
+Deployment first pulls `origin/main` into local `main` and stops if the pull fails. It then pushes local `main` and pulls on the deployment host when using SSH. The deployment host installs dependencies, applies database schema updates, and restarts the Windows service before the script checks the live URL.

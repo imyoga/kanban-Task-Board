@@ -51,24 +51,31 @@ async function main() {
   console.log(`• Service Name:    ${SERVICE_NAME}`);
   console.log("==================================================");
 
-  // 1. Push local changes to GitHub
+  // 1. Update the local main branch before deployment
+  const currentBranch = execSync("git branch --show-current", { encoding: "utf8" }).trim();
+  if (currentBranch !== "main") {
+    throw new Error("Check out the main branch before deploying.");
+  }
+  runLocal("git pull --ff-only origin main");
+
+  // 2. Push local changes to GitHub
   runLocal("git push origin main");
 
-  // 2. Pull latest code if remote, or ensure up-to-date
+  // 3. Pull latest code on the remote host after pushing
   if (!isLocal) {
     runRemote("git pull origin main");
   }
 
-  // 3. Sync dependencies
+  // 4. Sync dependencies
   runRemote("pnpm install");
 
-  // 4. Apply database migrations
+  // 5. Apply database migrations
   runRemote("pnpm db:push");
 
-  // 5. Restart NSSM Windows Service (triggers build & server start)
+  // 6. Restart NSSM Windows Service (triggers build & server start)
   runRemote(`powershell -Command "Restart-Service ${SERVICE_NAME}"`);
 
-  // 6. Verify health
+  // 7. Verify health
   await verifyHealth();
 }
 
