@@ -1,6 +1,6 @@
 import { execSync } from "node:child_process";
 
-const SSH_TARGET = process.env.DEPLOY_SSH_TARGET || "99.251.24.209-sejal";
+const SSH_TARGET = process.env.DEPLOY_SSH_TARGET || "99.251.111.162-sejal";
 const REMOTE_APP_DIR = "C:\\Users\\yoges\\Desktop\\Development\\app13-45013-kanban-Task-Board";
 const SERVICE_NAME = "app13-45013-kanban-task-board";
 const LIVE_URL = "https://kanban-task-board.ym-apps.live/";

@@ -33,6 +33,16 @@ export interface BoardUpdate {
   allowLinkPreview?: boolean;
 }
 
+export interface BoardFilterPreference {
+  assigneeIds: number[];
+  includeUnassigned: boolean;
+}
+
+export interface BoardFilterPreferenceInput {
+  assigneeIds: number[];
+  includeUnassigned: boolean;
+}
+
 export interface BoardMember {
   userId: number;
   email: string;

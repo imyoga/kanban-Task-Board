@@ -112,7 +112,53 @@ paths:
           description: Forbidden
         "404":
           description: Not found
-
+  /boards/{id}/filter-preference:
+    get:
+      operationId: getBoardFilterPreference
+      tags: [boards]
+      summary: Get the current user's board assignee filter
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Saved assignee filter preference
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BoardFilterPreference"
+        "404":
+          description: Board not found
+    patch:
+      operationId: updateBoardFilterPreference
+      tags: [boards]
+      summary: Save the current user's board assignee filter
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BoardFilterPreferenceInput"
+      responses:
+        "200":
+          description: Saved assignee filter preference
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BoardFilterPreference"
+        "400":
+          description: Invalid preference
+        "404":
+          description: Board not found
   /boards/{id}/members:
     get:
       operationId: listBoardMembers
@@ -1076,6 +1122,28 @@ components:
         key:
           type: string
         allowLinkPreview:
+          type: boolean
+
+    BoardFilterPreference:
+      type: object
+      required: [assigneeIds, includeUnassigned]
+      properties:
+        assigneeIds:
+          type: array
+          items:
+            type: integer
+        includeUnassigned:
+          type: boolean
+
+    BoardFilterPreferenceInput:
+      type: object
+      required: [assigneeIds, includeUnassigned]
+      properties:
+        assigneeIds:
+          type: array
+          items:
+            type: integer
+        includeUnassigned:
           type: boolean
 
     BoardMember:

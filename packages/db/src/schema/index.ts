@@ -1,4 +1,5 @@
 export * from "./boards";
+export * from "./boardFilterPreferences";
 export * from "./boardMembers";
 export * from "./columns";
 export * from "./tasks";

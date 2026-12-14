@@ -57,6 +57,7 @@ users (id, email, password_hash, first_name, last_name, avatar_url, created_at, 
   │         v                                                       v
   └──< boards (id, name, owner_id, team_id, background_color, created_at, updated_at)
              │
+             ├──< board_filter_preferences (id, board_id, user_id, assignee_ids, include_unassigned)
              └──< columns (id, board_id, title, position, color, is_archive, created_at)
                     │
                     └──< tasks (id, column_id, title, description, priority, position,
@@ -73,6 +74,7 @@ users (id, email, password_hash, first_name, last_name, avatar_url, created_at, 
 | `team_invites` | Pending email invitations with unique tokens and expiration timestamps |
 | `boards` | Kanban boards owned by a user or optionally attached to a team |
 | `board_members` | Direct user-to-board access permissions (`admin`, `editor`, `viewer`) |
+| `board_filter_preferences` | Per-user, per-board saved assignee filter selections |
 | `columns` | Ordered swimlanes belonging to a board (`Backlog`, `In Progress`, `Done`, etc.) |
 | `tasks` | Kanban cards with ordering position, priority, tags, assignee, due date |
 | `session` | PostgreSQL session store managed by `connect-pg-simple` |

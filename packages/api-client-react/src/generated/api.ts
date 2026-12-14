@@ -19,6 +19,8 @@ import type {
 import type {
   AttachmentConfig,
   Board,
+  BoardFilterPreference,
+  BoardFilterPreferenceInput,
   BoardInput,
   BoardMember,
   BoardMemberInput,
@@ -469,6 +471,189 @@ export const useDeleteBoard = <
   TContext
 > => {
   return useMutation(getDeleteBoardMutationOptions(options));
+};
+
+/**
+ * @summary Get the current user's board assignee filter
+ */
+export const getGetBoardFilterPreferenceUrl = (id: number) => {
+  return `/api/boards/${id}/filter-preference`;
+};
+
+export const getBoardFilterPreference = async (
+  id: number,
+  options?: RequestInit,
+): Promise<BoardFilterPreference> => {
+  return customFetch<BoardFilterPreference>(
+    getGetBoardFilterPreferenceUrl(id),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetBoardFilterPreferenceQueryKey = (id: number) => {
+  return [`/api/boards/${id}/filter-preference`] as const;
+};
+
+export const getGetBoardFilterPreferenceQueryOptions = <
+  TData = Awaited<ReturnType<typeof getBoardFilterPreference>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getBoardFilterPreference>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetBoardFilterPreferenceQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getBoardFilterPreference>>
+  > = ({ signal }) =>
+    getBoardFilterPreference(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getBoardFilterPreference>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetBoardFilterPreferenceQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getBoardFilterPreference>>
+>;
+export type GetBoardFilterPreferenceQueryError = ErrorType<void>;
+
+/**
+ * @summary Get the current user's board assignee filter
+ */
+
+export function useGetBoardFilterPreference<
+  TData = Awaited<ReturnType<typeof getBoardFilterPreference>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getBoardFilterPreference>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetBoardFilterPreferenceQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Save the current user's board assignee filter
+ */
+export const getUpdateBoardFilterPreferenceUrl = (id: number) => {
+  return `/api/boards/${id}/filter-preference`;
+};
+
+export const updateBoardFilterPreference = async (
+  id: number,
+  boardFilterPreferenceInput: BoardFilterPreferenceInput,
+  options?: RequestInit,
+): Promise<BoardFilterPreference> => {
+  return customFetch<BoardFilterPreference>(
+    getUpdateBoardFilterPreferenceUrl(id),
+    {
+      ...options,
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(boardFilterPreferenceInput),
+    },
+  );
+};
+
+export const getUpdateBoardFilterPreferenceMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateBoardFilterPreference>>,
+    TError,
+    { id: number; data: BodyType<BoardFilterPreferenceInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateBoardFilterPreference>>,
+  TError,
+  { id: number; data: BodyType<BoardFilterPreferenceInput> },
+  TContext
+> => {
+  const mutationKey = ["updateBoardFilterPreference"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateBoardFilterPreference>>,
+    { id: number; data: BodyType<BoardFilterPreferenceInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateBoardFilterPreference(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateBoardFilterPreferenceMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateBoardFilterPreference>>
+>;
+export type UpdateBoardFilterPreferenceMutationBody =
+  BodyType<BoardFilterPreferenceInput>;
+export type UpdateBoardFilterPreferenceMutationError = ErrorType<void>;
+
+/**
+ * @summary Save the current user's board assignee filter
+ */
+export const useUpdateBoardFilterPreference = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateBoardFilterPreference>>,
+    TError,
+    { id: number; data: BodyType<BoardFilterPreferenceInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateBoardFilterPreference>>,
+  TError,
+  { id: number; data: BodyType<BoardFilterPreferenceInput> },
+  TContext
+> => {
+  return useMutation(getUpdateBoardFilterPreferenceMutationOptions(options));
 };
 
 /**

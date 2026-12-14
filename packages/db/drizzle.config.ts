@@ -16,6 +16,7 @@ export default defineConfig({
   tablesFilter: [
     "users",
     "boards",
+    "board_filter_preferences",
     "board_members",
     "columns",
     "tasks",

@@ -70,6 +70,35 @@ export const DeleteBoardParams = zod.object({
 });
 
 /**
+ * @summary Get the current user's board assignee filter
+ */
+export const GetBoardFilterPreferenceParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetBoardFilterPreferenceResponse = zod.object({
+  assigneeIds: zod.array(zod.number()),
+  includeUnassigned: zod.boolean(),
+});
+
+/**
+ * @summary Save the current user's board assignee filter
+ */
+export const UpdateBoardFilterPreferenceParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateBoardFilterPreferenceBody = zod.object({
+  assigneeIds: zod.array(zod.number()),
+  includeUnassigned: zod.boolean(),
+});
+
+export const UpdateBoardFilterPreferenceResponse = zod.object({
+  assigneeIds: zod.array(zod.number()),
+  includeUnassigned: zod.boolean(),
+});
+
+/**
  * @summary List board members
  */
 export const ListBoardMembersParams = zod.object({

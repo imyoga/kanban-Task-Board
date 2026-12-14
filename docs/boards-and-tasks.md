@@ -2,7 +2,7 @@
 
 ## What it does
 
-Provides the core Kanban board experience: creating and customizing boards, managing columns (swimlanes), creating and editing task cards, drag-and-drop reordering between columns, tag filtering, priority management, and aggregate task statistics.
+Provides the core Kanban board experience: creating and customizing boards, managing columns (swimlanes), creating and editing task cards, drag-and-drop reordering between columns, tag and priority filtering, saved multi-assignee filtering, and aggregate task statistics.
 
 ---
 
@@ -103,6 +103,8 @@ When a new board is created, `seedDefaultColumnsForBoard()` initializes four def
 | `GET` | `/api/v1/boards` | List accessible boards for current user |
 | `POST` | `/api/v1/boards` | Create a new personal or team board |
 | `GET` | `/api/v1/boards/:boardId` | Get board details |
+| `GET` | `/api/v1/boards/:id/filter-preference` | Get the signed-in user's saved assignee filter for a board |
+| `PATCH` | `/api/v1/boards/:id/filter-preference` | Save the signed-in user's selected assignees and unassigned-task filter |
 | `PATCH` | `/api/v1/boards/:boardId` | Update board name, background color, or team association |
 | `DELETE` | `/api/v1/boards/:boardId` | Delete board |
 | `GET` | `/api/v1/boards/:boardId/columns` | List columns for a board |

@@ -26,10 +26,13 @@ import {
   useUpdateColumn,
   useDeleteTask,
   useGetBoardTeam,
+  useGetBoardFilterPreference,
+  useUpdateBoardFilterPreference,
   getListColumnsQueryKey,
   getListTasksQueryKey,
   getGetTaskStatsQueryKey,
   getGetBoardTeamQueryKey,
+  getGetBoardFilterPreferenceQueryKey,
 } from "@workspace/api-client-react";
 import type { Task, Column } from "@workspace/api-client-react";
 import KanbanColumn from "@/components/KanbanColumn";
@@ -48,6 +51,7 @@ import {
   Users,
   X,
   SlidersHorizontal,
+  ChevronDown,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -62,6 +66,16 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Button } from "@/components/ui/button";
 import { useMe, userDisplayName, userInitials } from "@/hooks/useAuth";
 import { useLocation } from "wouter";
 import { cn } from "@/lib/utils";
@@ -76,6 +90,7 @@ export default function BoardPage() {
   const { data: boardTeam } = useGetBoardTeam(boardId, {
     query: { queryKey: getGetBoardTeamQueryKey(boardId) },
   });
+  const { data: savedFilter, isFetched: filterPreferenceFetched } = useGetBoardFilterPreference(boardId);
 
   const isAccessDenied = useMemo(() => {
     if (!boardsLoading && !board) {
@@ -92,6 +107,7 @@ export default function BoardPage() {
   const { data: me } = useMe();
   const qc = useQueryClient();
   const { toast } = useToast();
+  const saveFilterPreference = useUpdateBoardFilterPreference();
   const updateTask = useUpdateTask();
   const updateColumn = useUpdateColumn();
   const deleteTask = useDeleteTask();
@@ -143,7 +159,31 @@ export default function BoardPage() {
   // Filter state
   const [searchQuery, setSearchQuery] = useState("");
   const [priorityFilter, setPriorityFilter] = useState<"all" | "high" | "medium" | "low">("all");
-  const [assigneeFilter, setAssigneeFilter] = useState<string>("all");
+  const [assigneeFilterIds, setAssigneeFilterIds] = useState<number[]>([]);
+  const [includeUnassigned, setIncludeUnassigned] = useState(false);
+  const preferenceWriteQueue = useRef<Promise<unknown>>(Promise.resolve());
+
+  useEffect(() => {
+    if (savedFilter) {
+      setAssigneeFilterIds(savedFilter.assigneeIds);
+      setIncludeUnassigned(savedFilter.includeUnassigned);
+    }
+  }, [savedFilter]);
+
+  const persistAssigneeFilter = useCallback((assigneeIds: number[], withUnassigned: boolean) => {
+    const queryKey = getGetBoardFilterPreferenceQueryKey(boardId);
+    qc.setQueryData(queryKey, { assigneeIds, includeUnassigned: withUnassigned });
+    preferenceWriteQueue.current = preferenceWriteQueue.current
+      .catch(() => undefined)
+      .then(() => saveFilterPreference.mutateAsync({
+        id: boardId,
+        data: { assigneeIds, includeUnassigned: withUnassigned },
+      }))
+      .catch(() => {
+        void qc.invalidateQueries({ queryKey });
+        toast({ title: "Failed to save assignee filter", variant: "destructive" });
+      });
+  }, [boardId, qc, saveFilterPreference, toast]);
 
   const archiveColumn = columns.find((column) => column.isArchive);
   const archivedTasks = useMemo(
@@ -172,23 +212,24 @@ export default function BoardPage() {
       }
 
       // Assignee filter
-      if (assigneeFilter === "unassigned" && task.assigneeId != null) {
-        return false;
-      }
-      if (
-        assigneeFilter !== "all" &&
-        assigneeFilter !== "unassigned" &&
-        task.assigneeId !== Number(assigneeFilter)
-      ) {
-        return false;
+      const hasAssigneeFilter = assigneeFilterIds.length > 0 || includeUnassigned;
+      if (hasAssigneeFilter) {
+        const matchesMember = task.assigneeId != null && assigneeFilterIds.includes(task.assigneeId);
+        const matchesUnassigned = task.assigneeId == null && includeUnassigned;
+        if (!matchesMember && !matchesUnassigned) return false;
       }
 
       return true;
     });
-  }, [tasks, searchQuery, priorityFilter, assigneeFilter]);
+  }, [tasks, searchQuery, priorityFilter, assigneeFilterIds, includeUnassigned]);
 
   const hasActiveFilters =
-    searchQuery.trim() !== "" || priorityFilter !== "all" || assigneeFilter !== "all";
+    searchQuery.trim() !== "" || priorityFilter !== "all" || assigneeFilterIds.length > 0 || includeUnassigned;
+
+  const selectedAssignees = useMemo(
+    () => (boardTeam?.members ?? []).filter((member) => assigneeFilterIds.includes(member.userId)),
+    [boardTeam?.members, assigneeFilterIds],
+  );
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -738,19 +779,89 @@ export default function BoardPage() {
 
           {/* Assignee filter if team members exist */}
           {boardTeam && boardTeam.members.length > 0 && (
-            <select
-              value={assigneeFilter}
-              onChange={(e) => setAssigneeFilter(e.target.value)}
-              className="h-7 px-2 rounded-lg border border-border bg-background text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-            >
-              <option value="all">All Assignees</option>
-              <option value="unassigned">Unassigned</option>
-              {boardTeam.members.map((m) => (
-                <option key={m.userId} value={String(m.userId)}>
-                  {userDisplayName(m)}
-                </option>
+            <div className="flex items-center gap-1.5">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={!filterPreferenceFetched}
+                    className="h-7 gap-1.5 px-2 text-[11px]"
+                  >
+                    <Users className="h-3.5 w-3.5" />
+                    <span>Assignees</span>
+                    <ChevronDown className="h-3 w-3 opacity-60" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="w-56">
+                  <DropdownMenuLabel>Filter by assignee</DropdownMenuLabel>
+                  <DropdownMenuItem
+                    disabled={assigneeFilterIds.length === 0 && !includeUnassigned}
+                    onSelect={() => {
+                      setAssigneeFilterIds([]);
+                      setIncludeUnassigned(false);
+                      persistAssigneeFilter([], false);
+                    }}
+                  >
+                    All assignees
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuCheckboxItem
+                    checked={includeUnassigned}
+                    onCheckedChange={(checked) => {
+                      const next = checked === true;
+                      setIncludeUnassigned(next);
+                      persistAssigneeFilter(assigneeFilterIds, next);
+                    }}
+                  >
+                    Unassigned
+                  </DropdownMenuCheckboxItem>
+                  <DropdownMenuSeparator />
+                  {boardTeam.members.map((member) => (
+                    <DropdownMenuCheckboxItem
+                      key={member.userId}
+                      checked={assigneeFilterIds.includes(member.userId)}
+                      onCheckedChange={(checked) => {
+                        const nextIds = checked === true
+                          ? [...assigneeFilterIds, member.userId]
+                          : assigneeFilterIds.filter((id) => id !== member.userId);
+                        setAssigneeFilterIds(nextIds);
+                        persistAssigneeFilter(nextIds, includeUnassigned);
+                      }}
+                    >
+                      {userDisplayName(member)}
+                    </DropdownMenuCheckboxItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+              {selectedAssignees.slice(0, 5).map((member) => (
+                <span
+                  key={member.userId}
+                  title={userDisplayName(member)}
+                  aria-label={`Filtered by ${userDisplayName(member)}`}
+                  className="flex h-6 w-6 items-center justify-center rounded-full border border-background bg-primary/10 text-[9px] font-semibold text-primary"
+                >
+                  {userInitials(member)}
+                </span>
               ))}
-            </select>
+              {selectedAssignees.length > 5 && (
+                <span
+                  title={selectedAssignees.slice(5).map(userDisplayName).join(", ")}
+                  className="flex h-6 min-w-6 items-center justify-center rounded-full border border-background bg-muted px-1 text-[9px] font-semibold text-muted-foreground"
+                >
+                  +{selectedAssignees.length - 5}
+                </span>
+              )}
+              {includeUnassigned && (
+                <span
+                  title="Unassigned tasks included"
+                  aria-label="Unassigned tasks included"
+                  className="flex h-6 w-6 items-center justify-center rounded-full border border-background bg-muted text-[9px] font-semibold text-muted-foreground"
+                >
+                  —
+                </span>
+              )}
+            </div>
           )}
 
           {/* Clear filters button */}
@@ -759,7 +870,9 @@ export default function BoardPage() {
               onClick={() => {
                 setSearchQuery("");
                 setPriorityFilter("all");
-                setAssigneeFilter("all");
+                setAssigneeFilterIds([]);
+                setIncludeUnassigned(false);
+                persistAssigneeFilter([], false);
               }}
               className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-destructive transition-colors px-1.5 py-0.5"
             >

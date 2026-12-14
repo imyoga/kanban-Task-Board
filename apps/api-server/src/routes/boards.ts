@@ -1,9 +1,18 @@
 import { Router } from "express";
-import { db, boardsTable, boardMembersTable, teamsTable, teamMembersTable, usersTable } from "@workspace/db";
+import {
+  db,
+  boardsTable,
+  boardMembersTable,
+  boardFilterPreferencesTable,
+  teamsTable,
+  teamMembersTable,
+  usersTable,
+} from "@workspace/db";
 import { eq, and } from "drizzle-orm";
 import { getBoardAccess } from "../lib/boardAccess";
 import { createDefaultBoardForUser, seedDefaultColumnsForBoard } from "../lib/boards";
 import { broadcastBoardEvent } from "../lib/boardEvents";
+import { UpdateBoardFilterPreferenceBody } from "@workspace/api-zod";
 
 const router = Router();
 
@@ -206,6 +215,87 @@ router.get("/boards/:id/members", async (req, res) => {
 
   res.json(Array.from(memberMap.values()));
 });
+
+router.get("/boards/:id/filter-preference", async (req, res) => {
+  const boardId = Number(req.params.id);
+  const userId = req.session.userId!;
+  const access = await getBoardAccess(boardId, userId);
+
+  if (!access) {
+    res.status(404).json({ error: "Board not found" });
+    return;
+  }
+
+  const [preference] = await db
+    .select()
+    .from(boardFilterPreferencesTable)
+    .where(
+      and(
+        eq(boardFilterPreferencesTable.boardId, boardId),
+        eq(boardFilterPreferencesTable.userId, userId),
+      ),
+    );
+  const validMemberIds = await getBoardMemberIds(boardId, access.board.ownerId);
+  const memberIdSet = new Set(validMemberIds);
+
+  res.json({
+    assigneeIds: (preference?.assigneeIds ?? []).filter((id) => memberIdSet.has(id)),
+    includeUnassigned: preference?.includeUnassigned ?? false,
+  });
+});
+
+router.patch("/boards/:id/filter-preference", async (req, res) => {
+  const boardId = Number(req.params.id);
+  const userId = req.session.userId!;
+  const access = await getBoardAccess(boardId, userId);
+
+  if (!access) {
+    res.status(404).json({ error: "Board not found" });
+    return;
+  }
+
+  const parsedBody = UpdateBoardFilterPreferenceBody.safeParse(req.body);
+  if (!parsedBody.success) {
+    res.status(400).json({ error: "Invalid board filter preference" });
+    return;
+  }
+  const { assigneeIds, includeUnassigned } = parsedBody.data;
+
+  const validMemberIds = await getBoardMemberIds(boardId, access.board.ownerId);
+  const memberIdSet = new Set(validMemberIds);
+  const filteredAssigneeIds = [...new Set(assigneeIds)].filter((id) => memberIdSet.has(id));
+  const [preference] = await db
+    .insert(boardFilterPreferencesTable)
+    .values({ boardId, userId, assigneeIds: filteredAssigneeIds, includeUnassigned })
+    .onConflictDoUpdate({
+      target: [boardFilterPreferencesTable.boardId, boardFilterPreferencesTable.userId],
+      set: { assigneeIds: filteredAssigneeIds, includeUnassigned },
+    })
+    .returning();
+
+  res.json({ assigneeIds: preference.assigneeIds, includeUnassigned: preference.includeUnassigned });
+});
+
+async function getBoardMemberIds(boardId: number, ownerId: number): Promise<number[]> {
+  const directMembers = await db
+    .select({ userId: boardMembersTable.userId })
+    .from(boardMembersTable)
+    .where(eq(boardMembersTable.boardId, boardId));
+  const [team] = await db.select().from(teamsTable).where(eq(teamsTable.boardId, boardId));
+  const teamMembers = team
+    ? await db
+        .select({ userId: teamMembersTable.userId })
+        .from(teamMembersTable)
+        .where(eq(teamMembersTable.teamId, team.id))
+    : [];
+  return [
+    ...new Set([
+      ownerId,
+      ...directMembers.map((member) => member.userId),
+      ...teamMembers.map((member) => member.userId),
+    ]),
+  ];
+}
 
 router.post("/boards/:id/members", async (req, res) => {
   const boardId = Number(req.params.id);
