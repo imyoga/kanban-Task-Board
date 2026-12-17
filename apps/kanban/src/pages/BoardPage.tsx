@@ -1028,6 +1028,21 @@ function formatMinimapLabel(label: string, maxChars = 4): string {
   return `${trimmed.slice(0, maxChars).trimEnd()}…`;
 }
 
+function getMinimapBoxStyle(color: string | null, solidBase = false) {
+  if (!color) {
+    return {
+      backgroundColor: solidBase ? "hsl(var(--muted) / 0.88)" : "hsl(var(--muted) / 0.45)",
+      borderColor: "hsl(var(--border) / 0.7)",
+    };
+  }
+  return {
+    backgroundColor: solidBase
+      ? `color-mix(in srgb, ${color} 28%, hsl(var(--background) / 0.92))`
+      : `color-mix(in srgb, ${color} 28%, transparent)`,
+    borderColor: `color-mix(in srgb, ${color} 62%, transparent)`,
+  };
+}
+
 function BoardMinimap({
   scrollContainerRef,
   columnColors,
@@ -1036,6 +1051,9 @@ function BoardMinimap({
   columnColors: Array<{ color: string | null; kind: "column" | "add" | "archive"; label: string }>;
 }) {
   const [scrollMetrics, setScrollMetrics] = useState({ left: 0, clientWidth: 0, scrollWidth: 0 });
+  const [hoveredColumn, setHoveredColumn] = useState<{ index: number; x: number; y: number } | null>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const columnRefs = useRef<Array<HTMLSpanElement | null>>([]);
 
   useEffect(() => {
     const container = scrollContainerRef.current;
@@ -1063,9 +1081,23 @@ function BoardMinimap({
 
   const viewportWidth = (scrollMetrics.clientWidth / scrollMetrics.scrollWidth) * 100;
   const viewportLeft = (scrollMetrics.left / scrollMetrics.scrollWidth) * 100;
+  const hoveredItem = hoveredColumn ? columnColors[hoveredColumn.index] : null;
 
   return (
-    <div className="absolute bottom-4 right-4 z-20 w-56 rounded-lg border border-border/70 bg-background/65 p-2.5 shadow-lg backdrop-blur-sm sm:w-64">
+    <div ref={cardRef} className="absolute bottom-4 right-4 z-20 w-56 rounded-lg border border-border/70 bg-background/65 p-2.5 shadow-lg backdrop-blur-sm sm:w-64">
+      {hoveredItem && hoveredColumn && (
+        <div
+          className={`pointer-events-none absolute z-30 max-w-[13rem] -translate-x-1/2 -translate-y-full truncate rounded-sm border px-2 py-1 text-[11px] font-medium shadow-md backdrop-blur-sm ${hoveredItem.kind === "column" ? "text-foreground" : "text-muted-foreground"}`}
+          style={{
+            left: `${hoveredColumn.x}px`,
+            top: `${hoveredColumn.y}px`,
+            ...getMinimapBoxStyle(hoveredItem.color, true),
+          }}
+          role="tooltip"
+        >
+          {hoveredItem.label}
+        </div>
+      )}
       <div className="mb-1.5 flex items-center justify-between text-[10px] font-medium text-muted-foreground">
         <span>Board overview</span>
         <span>{columnColors.length} columns</span>
@@ -1075,13 +1107,11 @@ function BoardMinimap({
           {columnColors.map(({ color, kind, label }, index) => (
             <span
               key={index}
-              className={`flex min-w-2 items-center justify-center overflow-hidden rounded-sm border py-0.5 ${kind === "column" ? "flex-1" : kind === "add" ? "flex-[0.45]" : "flex-[0.6]"}`}
-              style={color
-                ? {
-                    backgroundColor: `color-mix(in srgb, ${color} 28%, transparent)`,
-                    borderColor: `color-mix(in srgb, ${color} 62%, transparent)`,
-                  }
-                : { backgroundColor: "hsl(var(--muted) / 0.45)", borderColor: "hsl(var(--border) / 0.7)" }}
+              ref={(el) => {
+                columnRefs.current[index] = el;
+              }}
+              className={`flex min-w-2 items-center justify-center overflow-hidden rounded-sm border py-0.5 transition-all ${hoveredColumn?.index === index ? "brightness-110 ring-1 ring-foreground/20" : ""} ${kind === "column" ? "flex-1" : kind === "add" ? "flex-[0.45]" : "flex-[0.6]"}`}
+              style={getMinimapBoxStyle(color)}
             >
               <span
                 className={`max-h-full select-none overflow-hidden text-ellipsis whitespace-nowrap text-[9px] font-medium leading-none tracking-tight rotate-180 [writing-mode:vertical-lr] ${kind === "column" ? "text-foreground/80" : "text-muted-foreground"}`}
@@ -1106,6 +1136,25 @@ function BoardMinimap({
               scrollContainerRef.current.scrollLeft = (Number(event.target.value) / 1000) * maxScroll;
             }
           }}
+          onMouseMove={(event) => {
+            const card = cardRef.current;
+            if (!card) return;
+            const clientX = event.clientX;
+            const matchIndex = columnRefs.current.slice(0, columnColors.length).findIndex((el) => {
+              if (!el) return false;
+              const rect = el.getBoundingClientRect();
+              return clientX >= rect.left && clientX <= rect.right;
+            });
+            if (matchIndex === -1) {
+              setHoveredColumn(null);
+              return;
+            }
+            const cardRect = card.getBoundingClientRect();
+            const x = Math.min(cardRect.width - 24, Math.max(24, clientX - cardRect.left));
+            const y = Math.max(0, event.clientY - cardRect.top - 10);
+            setHoveredColumn({ index: matchIndex, x, y });
+          }}
+          onMouseLeave={() => setHoveredColumn(null)}
           aria-label="Scroll across board"
           className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
         />
