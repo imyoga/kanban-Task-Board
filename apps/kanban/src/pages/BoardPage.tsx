@@ -981,9 +981,13 @@ export default function BoardPage() {
           <BoardMinimap
             scrollContainerRef={boardScrollRef}
             columnColors={[
-              ...displayColumns.map((column) => ({ color: column.color ?? "#6366f1", kind: "column" as const })),
-              { color: null, kind: "add" as const },
-              ...(archivedTasks.length > 0 ? [{ color: null, kind: "archive" as const }] : []),
+              ...displayColumns.map((column) => ({
+                color: column.color ?? "#6366f1",
+                kind: "column" as const,
+                label: column.title,
+              })),
+              { color: null, kind: "add" as const, label: "Add" },
+              ...(archivedTasks.length > 0 ? [{ color: null, kind: "archive" as const, label: "Archive" }] : []),
             ]}
           />
         </div>
@@ -1018,12 +1022,18 @@ export default function BoardPage() {
   );
 }
 
+function formatMinimapLabel(label: string, maxChars = 4): string {
+  const trimmed = label.trim();
+  if (trimmed.length <= maxChars) return trimmed;
+  return `${trimmed.slice(0, maxChars).trimEnd()}…`;
+}
+
 function BoardMinimap({
   scrollContainerRef,
   columnColors,
 }: {
   scrollContainerRef: RefObject<HTMLDivElement | null>;
-  columnColors: Array<{ color: string | null; kind: "column" | "add" | "archive" }>;
+  columnColors: Array<{ color: string | null; kind: "column" | "add" | "archive"; label: string }>;
 }) {
   const [scrollMetrics, setScrollMetrics] = useState({ left: 0, clientWidth: 0, scrollWidth: 0 });
 
@@ -1062,17 +1072,23 @@ function BoardMinimap({
       </div>
       <div className="relative h-14 overflow-hidden rounded border border-border/60 bg-muted/35 px-1.5 py-1">
         <div className="flex h-full gap-1" aria-hidden="true">
-          {columnColors.map(({ color, kind }, index) => (
+          {columnColors.map(({ color, kind, label }, index) => (
             <span
               key={index}
-              className={`min-w-2 rounded-sm border ${kind === "column" ? "flex-1" : kind === "add" ? "flex-[0.45]" : "flex-[0.6]"}`}
+              className={`flex min-w-2 items-center justify-center overflow-hidden rounded-sm border py-0.5 ${kind === "column" ? "flex-1" : kind === "add" ? "flex-[0.45]" : "flex-[0.6]"}`}
               style={color
                 ? {
                     backgroundColor: `color-mix(in srgb, ${color} 28%, transparent)`,
                     borderColor: `color-mix(in srgb, ${color} 62%, transparent)`,
                   }
                 : { backgroundColor: "hsl(var(--muted) / 0.45)", borderColor: "hsl(var(--border) / 0.7)" }}
-            />
+            >
+              <span
+                className={`max-h-full select-none overflow-hidden text-ellipsis whitespace-nowrap text-[9px] font-medium leading-none tracking-tight rotate-180 [writing-mode:vertical-lr] ${kind === "column" ? "text-foreground/80" : "text-muted-foreground"}`}
+              >
+                {formatMinimapLabel(label)}
+              </span>
+            </span>
           ))}
         </div>
         <div
