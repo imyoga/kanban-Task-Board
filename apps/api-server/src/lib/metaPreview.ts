@@ -1,5 +1,5 @@
 import { db, tasksTable, boardsTable, columnsTable } from "@workspace/db";
-import { eq, and, or, sql } from "drizzle-orm";
+import { eq, and, or, isNull, sql } from "drizzle-orm";
 
 export function stripHtml(html: string): string {
   if (!html) return "";
@@ -32,11 +32,12 @@ export function parseTaskKey(taskKeyStr: string): { boardKeyPrefix?: string; tas
   const lastHyphen = trimmed.lastIndexOf("-");
   if (lastHyphen !== -1) {
     const prefix = trimmed.slice(0, lastHyphen).toUpperCase();
-    const num = parseInt(trimmed.slice(lastHyphen + 1), 10);
-    return { boardKeyPrefix: prefix, taskNumber: Number.isFinite(num) ? num : null };
+    const numStr = trimmed.slice(lastHyphen + 1);
+    const num = /^\d+$/.test(numStr) ? Number(numStr) : NaN;
+    return { boardKeyPrefix: prefix, taskNumber: Number.isSafeInteger(num) ? num : null };
   }
-  const num = parseInt(trimmed, 10);
-  return { taskNumber: Number.isFinite(num) ? num : null };
+  const num = /^\d+$/.test(trimmed) ? Number(trimmed) : NaN;
+  return { taskNumber: Number.isSafeInteger(num) ? num : null };
 }
 
 export interface TaskPreviewMeta {
@@ -56,10 +57,19 @@ export async function getTaskPreviewMeta(
 ): Promise<TaskPreviewMeta | null> {
   if (!Number.isFinite(boardId) || !taskKeyInput) return null;
 
-  const { taskNumber } = parseTaskKey(taskKeyInput);
+  const { boardKeyPrefix, taskNumber } = parseTaskKey(taskKeyInput);
   if (taskNumber === null) return null;
 
   try {
+    // Never let a DB primary-key id shadow another task's per-board taskNumber
+    const taskMatchCondition =
+      boardKeyPrefix !== undefined
+        ? or(
+            eq(tasksTable.taskNumber, taskNumber),
+            and(isNull(tasksTable.taskNumber), eq(tasksTable.id, taskNumber))
+          )
+        : or(eq(tasksTable.taskNumber, taskNumber), eq(tasksTable.id, taskNumber));
+
     const [row] = await db
       .select({
         id: tasksTable.id,
@@ -76,12 +86,8 @@ export async function getTaskPreviewMeta(
       .from(tasksTable)
       .innerJoin(boardsTable, eq(tasksTable.boardId, boardsTable.id))
       .leftJoin(columnsTable, eq(tasksTable.columnId, columnsTable.id))
-      .where(
-        and(
-          eq(tasksTable.boardId, boardId),
-          or(eq(tasksTable.taskNumber, taskNumber), eq(tasksTable.id, taskNumber))
-        )
-      )
+      .where(and(eq(tasksTable.boardId, boardId), taskMatchCondition))
+      .orderBy(sql`CASE WHEN ${tasksTable.taskNumber} = ${taskNumber} THEN 0 ELSE 1 END`)
       .limit(1);
 
     if (!row) return null;

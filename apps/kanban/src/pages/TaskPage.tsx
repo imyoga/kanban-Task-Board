@@ -55,6 +55,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatExactDateTime, formatRelativeTime } from "@/lib/dateUtils";
+import { findTaskByRouteKey } from "@/lib/taskKey";
 
 const PRIORITY_OPTIONS = [
   {
@@ -144,17 +145,7 @@ export default function TaskPage() {
 
   // Find task matching routeTaskKey
   const currentTask = useMemo(() => {
-    if (!routeTaskKey || tasks.length === 0) return null;
-    const normalized = routeTaskKey.trim().toUpperCase();
-
-    return tasks.find((t) => {
-      if (t.taskKey && t.taskKey.toUpperCase() === normalized) return true;
-      const parts = normalized.split("-");
-      const numStr = parts[parts.length - 1];
-      const num = Number(numStr);
-      if (!isNaN(num) && (t.taskNumber === num || t.id === num)) return true;
-      return false;
-    });
+    return findTaskByRouteKey(tasks, routeTaskKey);
   }, [routeTaskKey, tasks]);
 
   // Synchronize title and description when task loads or changes
